@@ -419,7 +419,7 @@ void nan_process_followup_frame(wifi_handle handle, const u8 *buf,
     u8 cookie[NAN_MAX_BOOTSTRAPPING_COOKIE_LEN];
     NanFollowupIndMsg *followInd;
     NanFWBootstrappingParams npba;
-
+    bool sda_ssi_valid;
     nanCommand = NanCommand::instance(handle);
     if (nanCommand == NULL) {
         ALOGE("%s: Error NanCommand NULL", __FUNCTION__);
@@ -509,6 +509,7 @@ void nan_process_followup_frame(wifi_handle handle, const u8 *buf,
 
     for (i = 0; i < sda_count; ++i) {
         sd_attr = (nan_sda *)sda[i];
+        sda_ssi_valid = false;
         memset(&sde_attr, 0, sizeof(nan_sdea));
         for (j = 0; j < sdea_count; ++j) {
             sdea_attr_temp = sdea[j];
@@ -524,10 +525,24 @@ void nan_process_followup_frame(wifi_handle handle, const u8 *buf,
             }
         }
 
-        if (sde_attr.ssi_len > NAN_MAX_SERVICE_SPECIFIC_INFO_LEN)
-            followup_ind_size = NAN_MAX_FOLLOWUP_IND_SIZE_EXT_SSI;
-        else
-            followup_ind_size = NAN_MAX_FOLLOWUP_IND_SIZE;
+        followup_ind_size = sizeof(NanMsgHeader) + sizeof(NanFollowupIndParams);
+        followup_ind_size += SIZEOF_TLV_HDR + NAN_MAC_ADDR_LEN;
+        if (sde_attr.ssi_len)
+            followup_ind_size += SIZEOF_TLV_HDR + sde_attr.ssi_len;
+        if (npba_valid)
+            followup_ind_size += SIZEOF_TLV_HDR + sizeof(npba) +
+                                 (cookie_len ? SIZEOF_TLV_HDR + cookie_len : 0);
+        if (skd_len)
+            followup_ind_size += SIZEOF_TLV_HDR + skd_len;
+
+        service_info_offset = sda_get_service_info_offset(sda[i], sda_len[i],
+                                                          NAN_WINDOW_DW);
+        if (service_info_offset &&
+            (service_info_offset + 1 < NAN_SD_ATTR_MAX_LEN)) {
+            sda_ssi_valid = true;
+            followup_ind_size += (SIZEOF_TLV_HDR + *(sda[i] +
+                                                     service_info_offset));
+        }
 
         u8 *eventbuf = (u8 *)malloc(followup_ind_size);
         if (!eventbuf) {
@@ -568,10 +583,7 @@ void nan_process_followup_frame(wifi_handle handle, const u8 *buf,
         msg_len += ptlv - temptlv;
         temptlv = ptlv;
 
-        service_info_offset = sda_get_service_info_offset(sda[i], sda_len[i],
-                                                          NAN_WINDOW_DW);
-        if (service_info_offset &&
-            (service_info_offset + 1 < NAN_SD_ATTR_MAX_LEN)) {
+        if (sda_ssi_valid) {
             ptlv = addTlv(NAN_TLV_TYPE_SERVICE_SPECIFIC_INFO,
                           *(sda[i] + service_info_offset),
                           sda[i] + (service_info_offset + 1), ptlv);
