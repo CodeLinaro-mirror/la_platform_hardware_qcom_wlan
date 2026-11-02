@@ -153,21 +153,6 @@ extern "C"
 #define NAN_FOLLOWUP_MAX_EXT_SERVICE_SPECIFIC_INFO_LEN 1400
 #define NAN_MAX_BOOTSTRAPPING_COOKIE_LEN 255
 #define NAN_MAX_SHARED_KEY_DESC_ATTR_LEN 256
-#define NAN_MAX_FOLLOWUP_IND_SIZE                                    \
-    (                                                                \
-        sizeof(NanMsgHeader)                                     +   \
-        sizeof(NanFollowupIndParams)                             +   \
-        SIZEOF_TLV_HDR + (sizeof(u8) * NAN_MAC_ADDR_LEN)         +   \
-        SIZEOF_TLV_HDR + NAN_MAX_SERVICE_SPECIFIC_INFO_LEN           \
-    )
-#define NAN_MAX_FOLLOWUP_IND_SIZE_EXT_SSI                                \
-    (                                                                    \
-        sizeof(NanMsgHeader)                                     +       \
-        sizeof(NanFollowupIndParams)                             +       \
-        SIZEOF_TLV_HDR + (sizeof(u8) * NAN_MAC_ADDR_LEN)         +       \
-        SIZEOF_TLV_HDR + NAN_FOLLOWUP_MAX_EXT_SERVICE_SPECIFIC_INFO_LEN  \
-    )
-
 /* Service Descriptor Attribute Constants */
 
 /* Service Control Flags */
