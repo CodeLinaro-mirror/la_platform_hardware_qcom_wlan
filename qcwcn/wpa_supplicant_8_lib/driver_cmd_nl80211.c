@@ -1794,7 +1794,7 @@ static int wpa_driver_ioctl(struct i802_bss *bss, char *cmd,
 	priv_cmd.buf = buf;
 	priv_cmd.used_len = buf_len;
 	priv_cmd.total_len = buf_len;
-	ifr.ifr_data = &priv_cmd;
+	ifr.ifr_data = (caddr_t)&priv_cmd;
 
 	if ((ioctl(drv->global->ioctl_sock, SIOCDEVPRIVATE + 1, &ifr)) < 0) {
 		wpa_printf(MSG_ERROR,"%s: failed to issue private commands\n", __func__);
@@ -2117,7 +2117,7 @@ static int wpa_driver_get_sta_info(struct i802_bss *bss, u8 *mac,
 		}
 	}
 
-	if(wpa_driver_ioctl(bss, "GETCOUNTRYREV", buf, sizeof(buf), &status, drv) == 0){
+	if(wpa_driver_ioctl(bss, "GETCOUNTRYREV", buf, sizeof(buf), status, drv) == 0){
 		p = strstr(buf, " ");
 		if(p != NULL)
 			memcpy(g_sta_info.country, (p+1), strlen(p+1)+1);//length of p including null
@@ -4255,7 +4255,7 @@ static int wpa_get_twt_setup_resp_val(struct nlattr **tb2, char *buf,
  *
  * @Returns 0 on Success, -1 on Failure
  */
-static int unpack_twt_get_params_nlmsg(struct nl_msg **tb, char *buf, int buf_len)
+static int unpack_twt_get_params_nlmsg(struct nlattr **tb, char *buf, int buf_len)
 {
 	int ret, rem, id, len = 0, num_twt_sessions = 0;
 	struct nlattr *config_attr[QCA_WLAN_VENDOR_ATTR_CONFIG_TWT_MAX + 1];
@@ -4469,7 +4469,7 @@ static int wpa_get_twt_stats_resp_val(struct nlattr **tb2, char *buf,
  * @Returns 0 on Success, -1 on Failure
  */
 static
-int unpack_twt_get_stats_nlmsg(struct nl_msg **tb, char *buf, int buf_len)
+int unpack_twt_get_stats_nlmsg(struct nlattr **tb, char *buf, int buf_len)
 {
 	int ret, rem, id, len = 0, num_twt_sessions = 0;
 	struct nlattr *config_attr[QCA_WLAN_VENDOR_ATTR_CONFIG_TWT_MAX + 1];
@@ -4558,7 +4558,7 @@ static int wpa_get_twt_capabilities_resp_val(struct nlattr **tb2, char *buf,
  *
  * @Returns 0 on Success, -1 on Failure
  */
-static int unpack_twt_get_capab_nlmsg(struct nl_msg **tb, char *buf, int buf_len)
+static int unpack_twt_get_capab_nlmsg(struct nlattr **tb, char *buf, int buf_len)
 {
 	int ret, id;
 	struct nlattr *config_attr[QCA_WLAN_VENDOR_ATTR_CONFIG_TWT_MAX + 1];
@@ -6707,7 +6707,7 @@ int wpa_driver_nl80211_driver_cmd(void *priv, char *cmd, char *buf,
 		priv_cmd.buf = buf;
 		priv_cmd.used_len = buf_len;
 		priv_cmd.total_len = buf_len;
-		ifr.ifr_data = &priv_cmd;
+		ifr.ifr_data = (caddr_t)&priv_cmd;
 
 		if ((ret = ioctl(drv->global->ioctl_sock, SIOCDEVPRIVATE + 1, &ifr)) < 0) {
 			wpa_printf(MSG_ERROR, "%s: failed to issue private commands, ret:%d, errno:%d\n", __func__, ret, errno);
