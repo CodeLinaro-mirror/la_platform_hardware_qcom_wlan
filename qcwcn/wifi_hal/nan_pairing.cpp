@@ -27,6 +27,11 @@ static int nan_pairing_set_key(hal_info *info, int alg, const u8 *addr,
 wifi_error nan_pairing_set_group_key(transaction_id id,
                                      wifi_interface_handle iface,
                                      struct nan_groupkey_info *info);
+
+wifi_error nan_pairing_handle_auth_failure(hal_info *info,
+                                           NanCommand *nanCommand,
+                                           struct nan_pairing_peer_info *entry,
+                                           NanStatusType reason_code);
 #endif
 
 static u16 sda_get_service_info_offset(const u8 *buf, size_t buf_len, u8 window)
@@ -806,7 +811,11 @@ void nan_rx_mgmt_auth(wifi_handle handle, const u8 *frame, size_t len)
 
             ptksa_cache_add(info->secure_nan->ptksa, info->secure_nan->own_addr,
                             peer->bssid, pasn_get_cipher(pasn), nanPMKLifetime,
+#ifdef PTKSA_ADD_WITH_AUTH_ALG
+                            pasn_get_ptk(pasn), NULL, NULL, pasn_get_akmp(pasn), 0);
+#else
                             pasn_get_ptk(pasn), NULL, NULL, pasn_get_akmp(pasn));
+#endif
             memset(pasn_get_ptk(pasn), 0, sizeof(struct wpa_ptk));
         } else if (ret == -1 || mgmt->u.auth.status_code) {
             NanPairingConfirmInd evt;
@@ -847,7 +856,12 @@ nan_pairing_add_peer_to_list(struct wpa_secure_nan *secure_nan, u8 *mac)
            entry->pairing_instance_id = secure_nan->pairing_id++;
            pasn_register_callbacks(entry->pasn, secure_nan->cb_ctx,
                                    nan_send_tx_mgmt,
+#ifdef PASN_CALLBACKS_WITH_EPPKE
+                                   nan_pairing_validate_custom_pmkid, NULL,
+                                   NULL);
+#else
                                    nan_pairing_validate_custom_pmkid);
+#endif
            return entry;
        }
     }
@@ -870,7 +884,11 @@ nan_pairing_add_peer_to_list(struct wpa_secure_nan *secure_nan, u8 *mac)
     }
 
     pasn_register_callbacks(mentry->pasn, secure_nan->cb_ctx, nan_send_tx_mgmt,
+#ifdef PASN_CALLBACKS_WITH_EPPKE
+                            nan_pairing_validate_custom_pmkid, NULL, NULL);
+#else
                             nan_pairing_validate_custom_pmkid);
+#endif
     wpa_pasn_reset(mentry->pasn);
     add_to_list(&mentry->list, &secure_nan->peers);
     return mentry;
@@ -1147,7 +1165,11 @@ int nan_send_tx_mgmt(void *ctx, const u8 *frame_buf, size_t frame_len,
         ptksa_cache_add(info->secure_nan->ptksa, info->secure_nan->own_addr,
                         peer->bssid,pasn_get_cipher(pasn), 43200,
                         pasn_get_ptk(pasn), NULL, NULL,
+#ifdef PTKSA_ADD_WITH_AUTH_ALG
+                        pasn_get_akmp(pasn), 0);
+#else
                         pasn_get_akmp(pasn));
+#endif
         nan_pairing_set_keys_from_cache(handle, info->secure_nan->own_addr,
                                         peer->bssid,pasn_get_cipher(pasn),
                                         pasn_get_akmp(pasn), peer->peer_role);
@@ -1950,6 +1972,51 @@ int nan_pairing_set_keys_from_cache(wifi_handle handle, u8 *src_addr, u8 *bssid,
         nan_pairing_remove_peers_with_nik(info, peer->peer_nik, peer->bssid);
     }
     return WIFI_SUCCESS;
+}
+
+wifi_error nan_pairing_handle_auth_failure(hal_info *info,
+                                           NanCommand *nanCommand,
+                                           struct nan_pairing_peer_info *entry,
+                                           NanStatusType reason_code)
+{
+    if (!entry || !info || !nanCommand) {
+        ALOGE("%s: Invalid argument: info=%p, nanCommand=%p, entry=%p",
+              __FUNCTION__, info, nanCommand, entry);
+        return WIFI_ERROR_UNKNOWN;
+    }
+
+    NanPairingConfirmInd evt;
+    memset(&evt, 0, sizeof(evt));
+
+    evt.pairing_instance_id = entry->pairing_instance_id;
+    evt.rsp_code = NAN_PAIRING_REQUEST_REJECT;
+    evt.reason_code = reason_code;
+    evt.enable_pairing_cache = 0;
+
+    nanCommand->handleNanPairingConfirm(&evt);
+
+    entry->is_paired = false;
+    entry->is_pairing_in_progress = false;
+
+    wpa_pasn_reset(entry->pasn);
+
+    ptksa_cache_flush(info->secure_nan->ptksa,
+                      entry->bssid,
+                      WPA_CIPHER_NONE);
+
+    nan_pairing_set_key(info, WPA_ALG_NONE, entry->bssid,
+                        0, 0, NULL, 0, NULL, 0,
+                        KEY_FLAG_PAIRWISE);
+
+    entry->peer_role = SECURE_NAN_IDLE;
+
+    ALOGI("%s: NAN pairing authentication failure handled, "
+          "pairing_instance_id=%u, reason_code=%u",
+          __FUNCTION__,
+          entry->pairing_instance_id,
+          (unsigned int)reason_code);
+
+    return WIFI_ERROR_UNKNOWN;
 }
 
 static u32 nan_fetch_key_idx(struct wpa_secure_nan *secure_nan)

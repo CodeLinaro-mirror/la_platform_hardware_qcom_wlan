@@ -220,7 +220,6 @@ wifi_error nan_disable_request(transaction_id id,
             t_nanCommand->deallocSvcParams();
             t_nanCommand->setNanDisabled();
         }
-        secure_nan_cache_flush(info);
     }
 
 cleanup:
@@ -2533,6 +2532,7 @@ void NanCommand::allocSvcParams()
             deallocSvcParams();
             goto end;
         }
+        memset(mStorePubParams, 0, mNanMaxPublishes*sizeof(NanStoreSvcParams));
         ALOGV("%s: Allocated the Publish pool for max %d entries",
               __FUNCTION__, mNanMaxPublishes);
     }
@@ -2544,6 +2544,7 @@ void NanCommand::allocSvcParams()
             deallocSvcParams();
             goto end;
         }
+        memset(mStoreSubParams, 0, mNanMaxSubscribes*sizeof(NanStoreSvcParams));
         ALOGV("%s: Allocated the Subscribe pool for max %d entries",
               __FUNCTION__, mNanMaxSubscribes);
     }
@@ -2572,6 +2573,7 @@ void NanCommand::reallocSvcParams(NanRole pool)
                 deallocSvcParams();
                 goto end;
             }
+            memset(mStorePubParams, 0, mNanMaxPublishes*sizeof(NanStoreSvcParams));
             ALOGV("%s: Reallocated the Publish pool for max %d entries",
                    __FUNCTION__, mNanMaxPublishes);
         }
@@ -2586,6 +2588,7 @@ void NanCommand::reallocSvcParams(NanRole pool)
                 deallocSvcParams();
                 goto end;
             }
+            memset(mStoreSubParams, 0, mNanMaxSubscribes*sizeof(NanStoreSvcParams));
             ALOGV("%s: Reallocated the Subscribe pool for max %d entries",
                   __FUNCTION__, mNanMaxSubscribes);
         }
