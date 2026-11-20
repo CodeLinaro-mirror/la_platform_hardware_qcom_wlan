@@ -274,6 +274,8 @@ wifi_error nan_pairing_request(transaction_id id,
                       msg->key_info.body.pmk_info.pmk_len);
                 return WIFI_ERROR_UNKNOWN;
             }
+            nan_cache_npmk_in_peer(peer, msg->key_info.body.pmk_info.pmk,
+                                   msg->key_info.body.pmk_info.pmk_len);
         }
 
         ret = wpa_pasn_verify(pasn, nanCommand->getNmi(), msg->peer_disc_mac_addr,

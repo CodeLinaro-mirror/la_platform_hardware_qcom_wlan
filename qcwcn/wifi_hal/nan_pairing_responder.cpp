@@ -250,6 +250,8 @@ wifi_error nan_pairing_indication_response(transaction_id id,
                       msg->key_info.body.pmk_info.pmk_len);
                 goto fail;
             }
+            nan_cache_npmk_in_peer(peer, msg->key_info.body.pmk_info.pmk,
+                                   msg->key_info.body.pmk_info.pmk_len);
         }
     } else {
         if (!msg->is_opportunistic) {

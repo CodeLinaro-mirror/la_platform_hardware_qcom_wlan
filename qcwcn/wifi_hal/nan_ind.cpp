@@ -881,6 +881,8 @@ int NanCommand::handleNanSharedKeyDescIndication()
         memcpy(evt.npk_security_association.npk.pmk, pasn_get_pmk(pasn),
                pasn_get_pmk_len(pasn));
         evt.npk_security_association.npk.pmk_len = pasn_get_pmk_len(pasn);
+        nan_cache_npmk_in_peer(entry, pasn_get_pmk(pasn),
+                               pasn_get_pmk_len(pasn));
     } else {
         ALOGE("%s: Invalid pmk len: %zu", __FUNCTION__, pasn_get_pmk_len(pasn));
     }

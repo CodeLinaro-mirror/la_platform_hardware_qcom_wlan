@@ -1979,6 +1979,8 @@ int nan_pairing_set_keys_from_cache(wifi_handle handle, u8 *src_addr, u8 *bssid,
             memcpy(evt.npk_security_association.npk.pmk, pasn_get_pmk(pasn),
                    pasn_get_pmk_len(pasn));
             evt.npk_security_association.npk.pmk_len = pasn_get_pmk_len(pasn);
+            nan_cache_npmk_in_peer(peer, pasn_get_pmk(pasn),
+                                   pasn_get_pmk_len(pasn));
         } else {
             ALOGE("%s: Invalid pmk len: %zu", __FUNCTION__, pasn_get_pmk_len(pasn));
         }
@@ -3050,6 +3052,18 @@ void nan_cache_peer_nira(struct nan_pairing_peer_info *entry,
     entry->is_nira_valid = true;
 }
 
+
+void nan_cache_npmk_in_peer(struct nan_pairing_peer_info *peer,
+                            const u8 *pmk, const u32 pmk_len)
+{
+    if (!peer->is_npmk_valid) {
+        peer->npmk.pmk_len = pmk_len;
+        memcpy(peer->npmk.pmk, pmk, peer->npmk.pmk_len);
+        peer->is_npmk_valid = true;
+        ALOGI("Caching NAN PMK for Paired peer=" MACSTR " - pmk len=%d ",
+              MAC2STR(peer->bssid), peer->npmk.pmk_len);
+    }
+}
 void nan_flush_peer_alias_key_by_nik(hal_info *info,
                                      struct nan_pairing_peer_info *c_entry)
 {
@@ -3073,9 +3087,20 @@ void nan_flush_peer_alias_key_by_nik(hal_info *info,
               NAN_IDENTITY_NONCE_LEN);
 
     list_for_each_entry_safe(entry, tmp, &info->secure_nan->peers, list) {
-        if (is_zero_nan_identity_key(entry->peer_nik) ||
-            (memcmp(entry->bssid, c_entry->bssid, ETH_ALEN) == 0))
+        if (memcmp(entry->bssid, c_entry->bssid, ETH_ALEN) == 0)
             continue;
+
+        if (is_zero_nan_identity_key(entry->peer_nik) &&
+            entry->is_npmk_valid && c_entry->is_npmk_valid &&
+            entry->npmk.pmk_len == c_entry->npmk.pmk_len) {
+             if (memcmp(entry->npmk.pmk, c_entry->npmk.pmk,
+                 entry->npmk.pmk_len) == 0) {
+                 ALOGI("%s found duplicate NAN PMK! remove stale peer",
+                        __FUNCTION__);
+                 goto flush;
+             }
+             continue;
+        }
 
         ret = hmac_sha256(entry->peer_nik, NAN_IDENTITY_KEY_LEN,
                           data, sizeof(data), tag);
@@ -3088,6 +3113,7 @@ void nan_flush_peer_alias_key_by_nik(hal_info *info,
             continue;
 
         memcpy(c_entry->peer_nik, entry->peer_nik, NAN_IDENTITY_KEY_LEN);
+flush:
         ptksa_cache_flush(secure_nan->ptksa, entry->bssid, WPA_CIPHER_NONE);
         nan_pairing_set_key(info, WPA_ALG_NONE, entry->bssid, 0, 0, NULL, 0,
                             NULL, 0, KEY_FLAG_PAIRWISE);

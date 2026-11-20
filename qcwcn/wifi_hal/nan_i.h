@@ -2102,6 +2102,10 @@ struct nan_pairing_peer_info {
     u8 nira_tag[NAN_IDENTITY_TAG_LEN];
     /* flag to check if NIRA is valid */
     bool is_nira_valid;
+    /* Generated NAN PMK */
+    NanSecurityPmk npmk;
+    /* flag to check if NAN PMK is valid or not */
+    bool is_npmk_valid;
 };
 
 struct wpa_secure_nan {
@@ -2297,6 +2301,8 @@ void nan_cache_peer_nira(struct nan_pairing_peer_info *entry,
                          u8 *nira_nonce, u8 *nira_tag);
 void nan_flush_peer_alias_key_by_nik(hal_info *info,
                                      struct nan_pairing_peer_info *entry);
+void nan_cache_npmk_in_peer(struct nan_pairing_peer_info *peer,
+                            const u8 *pmk, const u32 pmk_len);
 
 #ifdef __cplusplus
 }
