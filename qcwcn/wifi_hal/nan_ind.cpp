@@ -231,6 +231,12 @@ int NanCommand::handleNanIndication()
         memset(&EventInd, 0, sizeof(EventInd));
         res = getNanVendorEventInd(&EventInd);
         if (!res && mVendorHandler.VendorEventIndication) {
+            if (EventInd.event_data == NULL || EventInd.event_len == 0) {
+                ALOGE("handleNanIndication: dropping vendor event with "
+                      "null/empty data ptr:%p len:%u",
+                      EventInd.event_data, EventInd.event_len);
+                break;
+            }
             (*mVendorHandler.VendorEventIndication)(&EventInd);
         }
         break;
