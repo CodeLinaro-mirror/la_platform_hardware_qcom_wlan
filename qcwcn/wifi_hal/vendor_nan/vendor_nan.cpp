@@ -267,9 +267,14 @@ int NanCommand::getNanVendorEventInd(NanVendorEventInd *event)
               outputTlv.length);
         switch (outputTlv.type) {
         case NAN_TLV_TYPE_OEM1_DATA:
-            if (outputTlv.length <= NAN_OEM1_DATA_MAX_LEN) {
+            if (outputTlv.length > 0 &&
+                outputTlv.length <= NAN_OEM1_DATA_MAX_LEN &&
+                outputTlv.value != NULL) {
                 event->event_len = outputTlv.length;
                 event->event_data = outputTlv.value;
+            } else {
+                ALOGE("%s: invalid OEM1 TLV: length=%u value=%p",
+                      __func__, outputTlv.length, outputTlv.value);
             }
             break;
         default:
