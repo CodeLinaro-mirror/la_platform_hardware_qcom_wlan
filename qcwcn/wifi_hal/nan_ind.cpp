@@ -734,6 +734,8 @@ int NanCommand::handleNanSharedKeyDescIndication()
     u16 shared_key_attr_len = 0;
     u8 shared_key_attr[NAN_MAX_SHARED_KEY_ATTR_LEN];
     wifi_interface_handle ifaceHandle;
+    u16 publish_subscribe_id;
+    u32 requestor_instance_id;
 
     if (mNanVendorEvent == NULL) {
         ALOGE("%s: Invalid mNanVendorEvent:%p",
@@ -742,6 +744,9 @@ int NanCommand::handleNanSharedKeyDescIndication()
     }
 
     pNanFollowupIndMsg pRsp = (pNanFollowupIndMsg)mNanVendorEvent;
+    publish_subscribe_id = pRsp->fwHeader.handle;
+    requestor_instance_id = pRsp->followupIndParams.matchHandle;
+
     u8 *pInputTlv = pRsp->ptlv;
     NanTlv outputTlv;
     u16 readLen = 0;
@@ -820,6 +825,19 @@ int NanCommand::handleNanSharedKeyDescIndication()
         return retval;
     }
 
+    if (publish_subscribe_id &&
+        entry->pub_sub_id != publish_subscribe_id) {
+          ALOGI("Update previous pub sub id: %d with new id: %d",
+                entry->pub_sub_id, publish_subscribe_id);
+          entry->pub_sub_id = publish_subscribe_id;
+    }
+    if (requestor_instance_id &&
+        entry->requestor_instance_id != requestor_instance_id) {
+          ALOGI("Update previous requestor instance id: %d with new id: %d",
+                entry->requestor_instance_id, requestor_instance_id);
+          entry->requestor_instance_id = requestor_instance_id;
+    }
+
     if (entry->peer_role == SECURE_NAN_PAIRING_INITIATOR) {
         info->secure_nan->pending_peer = entry;
         nan_pairing_prepare_skda_data(ifaceHandle);
@@ -863,6 +881,8 @@ int NanCommand::handleNanSharedKeyDescIndication()
         memcpy(evt.npk_security_association.npk.pmk, pasn_get_pmk(pasn),
                pasn_get_pmk_len(pasn));
         evt.npk_security_association.npk.pmk_len = pasn_get_pmk_len(pasn);
+        nan_cache_npmk_in_peer(entry, pasn_get_pmk(pasn),
+                               pasn_get_pmk_len(pasn));
     } else {
         ALOGE("%s: Invalid pmk len: %zu", __FUNCTION__, pasn_get_pmk_len(pasn));
     }
@@ -1213,6 +1233,10 @@ void NanCommand::getNanReceiveSdeaCtrlParams(const u8* pInValue,
         pPeerSdeaParams->ranging_state =
                            (NanRangingState)((pInValue[0] & BIT_7) ?
                             NAN_RANGING_ENABLE : NAN_RANGING_DISABLE);
+
+        u16 value = (u16)pInValue[0] | ((u16)pInValue[1] << 8);
+        pPeerSdeaParams->gtk_protection = (value & BIT_10) ? 1 : 0;
+
 #if 0
         pPeerSdeaParams->enable_ranging_limit =
                          (NanRangingLimitState)((pInValue[0] & BIT_8) ?
